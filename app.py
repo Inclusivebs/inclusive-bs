@@ -518,9 +518,17 @@ with tab_map:
     if show_tu_pins:
         tu_group = folium.FeatureGroup(name="TU Braunschweig Gebäude")
         for b in TU_CAMPUS_PINS:
+            desc_line = f"<br><span style='color:#334155;'>{b['beschreibung']}</span>" if b.get("beschreibung") else ""
+            tu_popup_html = f"""
+            <div style="font-family: sans-serif; min-width: 210px;">
+                <h4 style="margin: 0 0 4px 0;">🏛️ {b['name']}</h4>
+                <small style="color: #64748B;">{b['adresse']}</small>
+                {desc_line}
+            </div>
+            """
             folium.Marker(
                 location=[b["lat"], b["lon"]],
-                popup=f"<b>{b['name']}</b><br>{b['adresse']}",
+                popup=folium.Popup(tu_popup_html, max_width=280),
                 tooltip=f"🏛️ {b['name']}",
                 icon=folium.Icon(color="darkred", icon="university", prefix="fa")
             ).add_to(tu_group)
