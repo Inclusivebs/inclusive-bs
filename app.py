@@ -86,15 +86,69 @@ KATEGORIE_STYLES = {
 }
 
 TU_CAMPUS_PINS = [
-    {"name": "Altgebäude (Hauptgebäude TU BS)", "adresse": "Pockelsstraße 4", "lat": 52.27345, "lon": 10.52765},
-    {"name": "Okerhochhaus", "adresse": "Pockelsstraße 14", "lat": 52.27278, "lon": 10.52746},
-    {"name": "Universitätsbibliothek (UB)", "adresse": "Universitätsplatz 1", "lat": 52.27385, "lon": 10.52923},
-    {"name": "Forum-Gebäude / Hochhaus", "adresse": "Universitätsplatz 2", "lat": 52.27349, "lon": 10.52972},
-    {"name": "Auditorium Maximum (Audimax)", "adresse": "Universitätsplatz 3", "lat": 52.27297, "lon": 10.52970},
-    {"name": "Biozentrum", "adresse": "Spielmannstraße 7", "lat": 52.27425, "lon": 10.53077},
-    {"name": "Architektur-Pavillons", "adresse": "Pockelsstraße 3", "lat": 52.27340, "lon": 10.52625},
-    {"name": "Mensa 1", "adresse": "Katharinenstraße 1", "lat": 52.27465, "lon": 10.52611},
-    {"name": "Informatikzentrum (IZ)", "adresse": "Mühlenpfordtstraße 23", "lat": 52.27323, "lon": 10.52514},
+    {
+        "name": "Altgebäude (Hauptgebäude TU BS)",
+        "adresse": "Pockelsstraße 4",
+        "beschreibung": "Hörsäle: SN 19.1–19.7",
+        "lat": 52.27345,
+        "lon": 10.52765
+    },
+    {
+        "name": "Okerhochhaus",
+        "adresse": "Pockelsstraße 14",
+        "beschreibung": "Seminarräume, Institute & Fachschaften",
+        "lat": 52.27278,
+        "lon": 10.52746
+    },
+    {
+        "name": "Universitätsbibliothek (UB)",
+        "adresse": "Universitätsplatz 1",
+        "beschreibung": "Lernplätze, Gruppenarbeitsräume & Lesesäle",
+        "lat": 52.27385,
+        "lon": 10.52923
+    },
+    {
+        "name": "Forum-Gebäude / Hochhaus",
+        "adresse": "Universitätsplatz 2",
+        "beschreibung": "Seminarräume & Verwaltung",
+        "lat": 52.27349,
+        "lon": 10.52972
+    },
+    {
+        "name": "Auditorium Maximum (Audimax)",
+        "adresse": "Universitätsplatz 3",
+        "beschreibung": "Großer Hörsaal (AM) & Foyer",
+        "lat": 52.27297,
+        "lon": 10.52970
+    },
+    {
+        "name": "Biozentrum",
+        "adresse": "Spielmannstraße 7",
+        "beschreibung": "Hörsäle & Labore der Biowissenschaften",
+        "lat": 52.27425,
+        "lon": 10.53077
+    },
+    {
+        "name": "Architektur-Pavillons",
+        "adresse": "Pockelsstraße 3",
+        "beschreibung": "Zeichensäle & Modellbauwerkstätten",
+        "lat": 52.27340,
+        "lon": 10.52625
+    },
+    {
+        "name": "Mensa 1",
+        "adresse": "Katharinenstraße 1",
+        "beschreibung": "Hauptmensa & Cafeteria",
+        "lat": 52.27465,
+        "lon": 10.52611
+    },
+    {
+        "name": "Informatikzentrum (IZ)",
+        "adresse": "Mühlenpfordtstraße 23",
+        "beschreibung": "Hörsäle & Rechnerräume der Informatik",
+        "lat": 52.27323,
+        "lon": 10.52514
+    },
 ]
 
 # -----------------------------------------------------------------------------
