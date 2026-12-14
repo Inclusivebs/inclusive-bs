@@ -32,6 +32,7 @@ HEADERS = {
     "Prefer": "return=representation"
 }
 
+STORAGE_BUCKET = "campus-fotos"
 BS_CENTER_LAT = 52.2735
 BS_CENTER_LON = 10.5295
 DEFAULT_ZOOM = 16
@@ -191,8 +192,63 @@ def init_anonymous_device_id() -> str:
 
 
 # -----------------------------------------------------------------------------
-# Geodaten-, Zeit- & Supabase-Datenbankfunktionen
+# Foto-Upload & Supabase-Datenbankfunktionen
 # -----------------------------------------------------------------------------
+def upload_photo_to_supabase(uploaded_file) -> str | None:
+    """Lädt ein hochgeladenes Bild in den Supabase Storage Bucket und gibt die öffentliche URL zurück."""
+    if uploaded_file is None:
+        return None
+    file_bytes = uploaded_file.getvalue()
+    if len(file_bytes) > 6 * 1024 * 1024:
+        st.error("Das Foto ist größer als 6 MB. Bitte wähle ein kleineres Bild.")
+        return None
+
+    ext = uploaded_file.name.split(".")[-1].lower() if "." in uploaded_file.name else "jpg"
+    if ext not in ("jpg", "jpeg", "png", "webp"):
+        ext = "jpg"
+    filename = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}.{ext}"
+    upload_url = f"{SUPABASE_URL}/storage/v1/object/{STORAGE_BUCKET}/{filename}"
+
+    upload_headers = {
+        "apikey": SUPABASE_KEY,
+        "Authorization": f"Bearer {SUPABASE_KEY}",
+        "Content-Type": uploaded_file.type or "image/jpeg",
+        "x-upsert": "true"
+    }
+    try:
+        resp = requests.post(upload_url, headers=upload_headers, data=file_bytes, timeout=20)
+        if resp.status_code in (200, 201):
+            return f"{SUPABASE_URL}/storage/v1/object/public/{STORAGE_BUCKET}/{filename}"
+    except Exception:
+        pass
+    return None
+
+
+def load_building_photos() -> dict:
+    """Lädt alle hinterlegten Fotos für die TU-Gebäude-Pins."""
+    url = f"{SUPABASE_URL}/rest/v1/gebaeude_fotos?select=*"
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=10)
+        if resp.status_code == 200:
+            return {row["gebaeude_name"]: row["foto_url"] for row in resp.json()}
+    except Exception:
+        pass
+    return {}
+
+
+def save_building_photo(gebaeude_name: str, foto_url: str) -> bool:
+    """Speichert oder aktualisiert das Foto für ein TU-Gebäude (Upsert)."""
+    url = f"{SUPABASE_URL}/rest/v1/gebaeude_fotos?on_conflict=gebaeude_name"
+    upsert_headers = {**HEADERS, "Prefer": "resolution=merge-duplicates,return=representation"}
+    payload = {
+        "gebaeude_name": gebaeude_name,
+        "foto_url": foto_url,
+        "updated_at": datetime.now(LOCAL_TZ).isoformat()
+    }
+    resp = requests.post(url, headers=upsert_headers, json=payload, timeout=10)
+    return resp.status_code in (200, 201)
+
+
 def parse_iso_local(iso_str: str | None) -> datetime | None:
     if not iso_str:
         return None
@@ -255,7 +311,8 @@ def load_data() -> list:
                     "voter_ids": r.get("voter_ids") or [],
                     "gueltig_bis_dt": valid_until_dt,
                     "gueltig_bis_str": valid_until_dt.strftime("%d.%m.%Y, %H:%M Uhr") if valid_until_dt else None,
-                    "is_expired": is_expired
+                    "is_expired": is_expired,
+                    "foto_url": r.get("foto_url")
                 })
             return result
     except Exception:
@@ -277,7 +334,8 @@ def insert_point(punkt: dict) -> bool:
         "tags": punkt["tags"],
         "offiziell": punkt["offiziell"],
         "voter_ids": punkt["voter_ids"],
-        "gueltig_bis": punkt.get("gueltig_bis")
+        "gueltig_bis": punkt.get("gueltig_bis"),
+        "foto_url": punkt.get("foto_url")
     }
     resp = requests.post(url, headers=HEADERS, json=payload, timeout=10)
     return resp.status_code in (200, 201)
@@ -356,7 +414,6 @@ if "last_submit_ts" not in st.session_state:
 if "feedback_banner" not in st.session_state:
     st.session_state.feedback_banner = None
 
-# Wenn GPS-Abfrage aktiv ist, über streamlit-js-eval Position holen
 if st.session_state.gps_fetching:
     loc_data = get_geolocation(component_key="get_user_gps_location")
     if loc_data and isinstance(loc_data, dict):
@@ -373,6 +430,7 @@ if st.session_state.gps_fetching:
             st.warning("Standort konnte nicht abgerufen werden. Bitte erlaube den Standortzugriff im Browser.")
 
 all_points_raw = load_data()
+building_photos = load_building_photos()
 active_points = [p for p in all_points_raw if not p.get("is_expired")]
 expired_points = [p for p in all_points_raw if p.get("is_expired")]
 
@@ -493,7 +551,6 @@ with tab_map:
     unverified_points = [p for p in matching_points if p.get("bestaetigungen", 1) < min_confirmations]
     points_for_map = verified_points + (unverified_points if show_unverified_on_map else [])
 
-    # Karte rendern (bei aktivem GPS auf Nutzerposition zentrieren)
     current_center = list(st.session_state.user_gps) if st.session_state.user_gps else st.session_state.map_center
     current_zoom = 17 if st.session_state.user_gps else st.session_state.map_zoom
 
@@ -518,17 +575,35 @@ with tab_map:
     if show_tu_pins:
         tu_group = folium.FeatureGroup(name="TU Braunschweig Gebäude")
         for b in TU_CAMPUS_PINS:
-            desc_line = f"<br><span style='color:#334155;'>{b['beschreibung']}</span>" if b.get("beschreibung") else ""
+            desc_line = (
+                f"<div style='margin-top:4px; color:#334155;'>{b['beschreibung']}</div>"
+                if b.get("beschreibung") else ""
+            )
+            foto_url = building_photos.get(b["name"])
+            if foto_url:
+                photo_html = (
+                    f"<div style='margin-top:8px;'>"
+                    f"<img src='{foto_url}' alt='{b['name']}' "
+                    f"style='width:100%; max-height:150px; object-fit:cover; border-radius:6px; border:1px solid #CBD5E1;'/>"
+                    f"</div>"
+                )
+            else:
+                photo_html = (
+                    "<div style='margin-top:8px; padding:6px 8px; background:#F1F5F9; border-radius:6px; "
+                    "color:#64748B; font-size:12px;'>📷 Noch kein Foto hinterlegt</div>"
+                )
+
             tu_popup_html = f"""
-            <div style="font-family: sans-serif; min-width: 210px;">
-                <h4 style="margin: 0 0 4px 0;">🏛️ {b['name']}</h4>
+            <div style="font-family: sans-serif; min-width: 230px;">
+                <h4 style="margin: 0 0 2px 0;">🏛️ {b['name']}</h4>
                 <small style="color: #64748B;">{b['adresse']}</small>
                 {desc_line}
+                {photo_html}
             </div>
             """
             folium.Marker(
                 location=[b["lat"], b["lon"]],
-                popup=folium.Popup(tu_popup_html, max_width=280),
+                popup=folium.Popup(tu_popup_html, max_width=290),
                 tooltip=f"🏛️ {b['name']}",
                 icon=folium.Icon(color="darkred", icon="university", prefix="fa")
             ).add_to(tu_group)
@@ -558,6 +633,17 @@ with tab_map:
             f"<p style='margin: 2px 0;'><b>📍 Entfernung:</b> ca. {format_distance(punkt['distance_m'])}</p>"
             if punkt.get("distance_m") is not None else ""
         )
+        if punkt.get("foto_url"):
+            punkt_photo_html = (
+                f"<div style='margin-top:6px;'>"
+                f"<img src='{punkt['foto_url']}' style='width:100%; max-height:140px; object-fit:cover; border-radius:6px;'/>"
+                f"</div>"
+            )
+        else:
+            punkt_photo_html = (
+                "<div style='margin-top:6px; padding:5px 8px; background:#F1F5F9; border-radius:6px; "
+                "color:#64748B; font-size:12px;'>📷 Noch kein Foto hinterlegt</div>"
+            )
 
         popup_html = f"""
         <div style="font-family: sans-serif; min-width: 230px;">
@@ -570,6 +656,7 @@ with tab_map:
             <p style="margin: 2px 0;"><b>Status:</b> {punkt['Status']}</p>
             <p style="margin: 2px 0;"><b>Tags:</b> {tags_html}</p>
             <p style="margin: 6px 0 0 0;">{punkt['Beschreibung']}</p>
+            {punkt_photo_html}
             <hr style="margin: 6px 0;">
             <small style="color: gray;">Bestätigungen: {punkt['bestaetigungen']} | Erfasst: {punkt['Erstellt am']}</small>
         </div>
@@ -584,7 +671,7 @@ with tab_map:
 
     folium.LayerControl().add_to(m)
 
-    map_key = f"inclusive_bs_main_map_{st.session_state.user_gps}"
+    map_key = f"inclusive_bs_main_map_{st.session_state.user_gps}_{len(building_photos)}"
     st_folium(
         m,
         width="100%",
@@ -597,6 +684,39 @@ with tab_map:
         "**Legende:** 🟢 Barrierefrei / Behoben · 🌲 Temporärer Arbeitsraum · 🔴 Aufzug defekt · "
         "🔵 Auditive/Visuelle Hilfe · 🟣 Ruheort · 🟠 Hindernis · 🏛️ TU-Gebäude"
     )
+
+    # Foto für TU-Gebäude-Pin hinterlegen / aktualisieren (ausschließlich im Admin-Modus)
+    if st.session_state.is_admin:
+        with st.expander("📷 Foto zu einem TU-Gebäude-Pin hinzufügen (Admin)", expanded=False):
+            with st.form("building_photo_form", clear_on_submit=True):
+                bp_col1, bp_col2, bp_col3 = st.columns([2, 2, 1])
+                with bp_col1:
+                    target_building = st.selectbox(
+                        "TU-Gebäude auswählen:",
+                        options=[b["name"] for b in TU_CAMPUS_PINS]
+                    )
+                with bp_col2:
+                    uploaded_b_photo = st.file_uploader(
+                        "Foto auswählen (JPG, PNG, WebP):",
+                        type=["jpg", "jpeg", "png", "webp"],
+                        key="building_photo_uploader"
+                    )
+                with bp_col3:
+                    st.write("")
+                    st.write("")
+                    save_b_photo = st.form_submit_button("📤 Foto speichern", use_container_width=True)
+
+                if save_b_photo:
+                    if uploaded_b_photo is None:
+                        st.error("Bitte wähle zuerst ein Foto aus.")
+                    else:
+                        with st.spinner("Foto wird hochgeladen..."):
+                            public_url = upload_photo_to_supabase(uploaded_b_photo)
+                        if public_url and save_building_photo(target_building, public_url):
+                            st.session_state.feedback_banner = f"📷 Foto für „{target_building}“ wurde erfolgreich hinterlegt!"
+                            st.rerun()
+                        else:
+                            st.error("Foto konnte nicht gespeichert werden. Prüfe, ob der Supabase-Bucket 'campus-fotos' existiert.")
 
     list_header = (
         f"📍 Verifizierte Campus-Orte ({len(verified_points)}) – sortiert nach Entfernung"
@@ -627,6 +747,10 @@ with tab_map:
                         st.caption("🏷️ " + ", ".join(p["tags"]))
 
                 st.write(p["Beschreibung"])
+                if p.get("foto_url"):
+                    st.image(p["foto_url"], width=320)
+                else:
+                    st.caption("📷 Noch kein Foto hinterlegt")
     else:
         st.info(
             "Keine passenden verifizierten Punkte gefunden. "
@@ -654,7 +778,8 @@ with tab_report:
                 chosen_building = next(b for b in TU_CAMPUS_PINS if b["name"] == selected_preset)
                 st.session_state.selected_lat = chosen_building["lat"]
                 st.session_state.selected_lon = chosen_building["lon"]
-                st.session_state.selected_location_label = f"{chosen_building['name']} ({chosen_building['adresse']})"
+                extra = f" · {chosen_building['beschreibung']}" if chosen_building.get("beschreibung") else ""
+                st.session_state.selected_location_label = f"{chosen_building['name']} ({chosen_building['adresse']}{extra})"
                 st.session_state.map_center = [chosen_building["lat"], chosen_building["lon"]]
 
         if st.session_state.user_gps:
@@ -752,11 +877,17 @@ with tab_report:
             lon = float(st.session_state.selected_lon)
 
             if st.session_state.is_admin:
+                uploaded_point_photo = st.file_uploader(
+                    "📷 Foto hinzufügen (Admin, JPG/PNG/WebP):",
+                    type=["jpg", "jpeg", "png", "webp"],
+                    key="point_photo_uploader"
+                )
                 offizieller_partner = st.checkbox(
                     "🛡️ Als offizieller Partner melden (sofort auf der Karte sichtbar)",
                     value=True
                 )
             else:
+                uploaded_point_photo = None
                 offizieller_partner = False
 
             enable_clustering = st.checkbox(
@@ -786,6 +917,11 @@ with tab_report:
                     wait_sec = int(SUBMIT_COOLDOWN_SECONDS - seconds_since_last)
                     st.warning(f"Bitte warte noch {wait_sec} Sekunden, bevor du eine weitere Meldung absendest.")
                 else:
+                    uploaded_url = None
+                    if st.session_state.is_admin and uploaded_point_photo is not None:
+                        with st.spinner("Foto wird hochgeladen..."):
+                            uploaded_url = upload_photo_to_supabase(uploaded_point_photo)
+
                     existing_match = None
                     if enable_clustering and not is_time_limited:
                         for p in active_points:
@@ -814,15 +950,18 @@ with tab_report:
                                 new_desc += f" | Ergänzung: {beschreibung.strip()}"
                             updated_voters = list(dict.fromkeys(existing_voters + [device_id]))
                             new_total = existing_match["bestaetigungen"] + punkte_zuwachs
-
-                            if update_point(existing_match["id"], {
+                            update_payload = {
                                 "bestaetigungen": new_total,
                                 "bewertungen": new_ratings,
                                 "tags": new_tags,
                                 "beschreibung": new_desc,
                                 "offiziell": existing_match["offiziell"] or offizieller_partner,
                                 "voter_ids": updated_voters
-                            }):
+                            }
+                            if uploaded_url and not existing_match.get("foto_url"):
+                                update_payload["foto_url"] = uploaded_url
+
+                            if update_point(existing_match["id"], update_payload):
                                 st.session_state.last_submit_ts = now
                                 st.session_state.feedback_banner = (
                                     f"✅ Deine Ergänzung wurde mit „{existing_match['Titel']}“ "
@@ -844,7 +983,8 @@ with tab_report:
                             "tags": ausgewaehlte_tags,
                             "offiziell": offizieller_partner,
                             "voter_ids": [device_id],
-                            "gueltig_bis": gueltig_bis_iso
+                            "gueltig_bis": gueltig_bis_iso,
+                            "foto_url": uploaded_url
                         }
                         if insert_point(neuer_punkt):
                             st.session_state.last_submit_ts = now
@@ -887,6 +1027,10 @@ with tab_queue:
                     if p.get("gueltig_bis_str"):
                         st.caption(f"🕒 Zeitlich begrenzt bis: **{p['gueltig_bis_str']}**")
                     st.write(p["Beschreibung"])
+                    if p.get("foto_url"):
+                        st.image(p["foto_url"], width=280)
+                    else:
+                        st.caption("📷 Noch kein Foto hinterlegt")
                     if p.get("tags"):
                         st.caption("🏷️ " + ", ".join(p["tags"]))
                 with c2:
@@ -965,7 +1109,7 @@ with tab_about:
                 else:
                     st.error("Falsches Passwort oder kein Admin-Passwort konfiguriert.")
     else:
-        st.success("🛡️ Admin-Modus ist aktiv – du kannst jetzt offizielle Punkte erstellen sowie Einträge bearbeiten oder löschen.")
+        st.success("🛡️ Admin-Modus ist aktiv – du kannst jetzt offizielle Punkte & Fotos erstellen sowie Einträge bearbeiten oder löschen.")
 
         adm_c1, adm_c2 = st.columns([2, 1])
         with adm_c1:
