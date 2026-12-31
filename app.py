@@ -14,11 +14,115 @@ from streamlit_folium import st_folium
 # Konfiguration & Konstanten
 # -----------------------------------------------------------------------------
 st.set_page_config(
-    page_title="Inclusive BS – Barrierefreiheits-Guide TU Braunschweig",
+    page_title="Inclusive BS – Barrierefreiheit TU Braunschweig",
     page_icon="♿",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
+
+# Eigenes CSS für einen ruhigen, modernen TU-Braunschweig-Look
+st.markdown("""
+<style>
+    .stApp {
+        background-color: #F8FAFC;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .block-container {
+        padding-top: 2rem;
+        padding-bottom: 3rem;
+        max-width: 1180px;
+    }
+
+    h1 {
+        font-weight: 700 !important;
+        letter-spacing: -0.02em;
+        color: #0F172A !important;
+        margin-bottom: 0.1rem !important;
+    }
+
+    h2, h3 {
+        color: #0F172A !important;
+        letter-spacing: -0.01em;
+    }
+
+    [data-testid="stMetric"] {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 14px 16px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    [data-testid="stMetricLabel"] {
+        font-size: 0.8rem !important;
+        color: #64748B !important;
+        font-weight: 500 !important;
+    }
+    [data-testid="stMetricValue"] {
+        font-size: 1.6rem !important;
+        color: #0F172A !important;
+        font-weight: 700 !important;
+    }
+
+    button[data-baseweb="tab"] {
+        font-size: 0.92rem;
+        font-weight: 500;
+        color: #475569;
+        padding: 10px 16px;
+    }
+    button[data-baseweb="tab"][aria-selected="true"] {
+        color: #BE1E3C !important;
+        font-weight: 600;
+    }
+
+    .stButton > button[kind="primary"],
+    .stFormSubmitButton > button[kind="primary"] {
+        background-color: #BE1E3C !important;
+        border-color: #BE1E3C !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+    }
+    .stButton > button[kind="primary"]:hover,
+    .stFormSubmitButton > button[kind="primary"]:hover {
+        background-color: #9E1832 !important;
+        border-color: #9E1832 !important;
+    }
+
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: #FFFFFF;
+        border: 1px solid #E2E8F0 !important;
+        border-radius: 10px !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .legend-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 8px 0 18px 0;
+        font-size: 0.82rem;
+        color: #475569;
+    }
+    .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 999px;
+        padding: 4px 10px;
+    }
+    .legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
+</style>
+""", unsafe_allow_html=True)
 
 # Supabase & Admin Zugangsdaten aus Streamlit Secrets laden
 SUPABASE_URL = st.secrets["SUPABASE_URL"]
@@ -48,15 +152,6 @@ KATEGORIEN = [
     "Temporärer Ruhe-/Arbeitsraum",
     "Sonstiges Hindernis"
 ]
-
-KATEGORIE_ICONS_TEXT = {
-    "Rollstuhlgerecht / Rampe": "♿ Rollstuhlgerecht / Rampe",
-    "Aufzug defekt / außer Betrieb": "🚨 Aufzug defekt / außer Betrieb",
-    "Auditive / Visuelle Hilfe": "🔊 Auditive / Visuelle Hilfe",
-    "Ruheort": "🌿 Ruheort",
-    "Temporärer Ruhe-/Arbeitsraum": "🕒 Temporärer Ruhe-/Arbeitsraum",
-    "Sonstiges Hindernis": "⚠️ Sonstiges Hindernis"
-}
 
 STATUS_OPTIONEN = [
     "Gemeldet",
@@ -356,7 +451,6 @@ if "last_submit_ts" not in st.session_state:
 if "feedback_banner" not in st.session_state:
     st.session_state.feedback_banner = None
 
-# Wenn GPS-Abfrage aktiv ist, über streamlit-js-eval Position holen
 if st.session_state.gps_fetching:
     loc_data = get_geolocation(component_key="get_user_gps_location")
     if loc_data and isinstance(loc_data, dict):
@@ -391,80 +485,87 @@ overall_avg = (
 )
 
 # -----------------------------------------------------------------------------
-# UI: Kompakter Header & Kennzahlen-Leiste
+# UI: Header & Kennzahlen
 # -----------------------------------------------------------------------------
 header_left, header_right = st.columns([4, 1])
 with header_left:
-    st.title("♿ Inclusive BS")
-    st.caption("Barrierefreiheits-Guide & Campus-Meldeplattform für die TU Braunschweig")
+    st.title("Inclusive BS")
+    st.caption("Barrierefreiheits-Guide und Campus-Meldeplattform der TU Braunschweig")
 with header_right:
     if st.session_state.is_admin:
-        st.success("🛡️ Admin aktiv")
+        st.markdown(
+            "<div style='text-align:right; margin-top:18px;'>"
+            "<span style='background:#FEE2E2; color:#991B1B; padding:5px 12px; border-radius:999px; "
+            "font-size:0.8rem; font-weight:600;'>Admin aktiv</span></div>",
+            unsafe_allow_html=True
+        )
 
 if st.session_state.feedback_banner:
     st.success(st.session_state.feedback_banner)
     st.session_state.feedback_banner = None
 
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("✅ Verifizierte Orte", len(all_verified))
-m2.metric("⏳ Offene Meldungen", len(all_unverified))
-m3.metric("⚠️ Aktive Störungen", len(active_issues))
-m4.metric("⭐ Ø Campus-Bewertung", f"{overall_avg:.1f} / 5" if all_verified else "–")
+m1.metric("Verifizierte Orte", len(all_verified))
+m2.metric("Offene Meldungen", len(all_unverified))
+m3.metric("Aktive Störungen", len(active_issues))
+m4.metric("Ø Bewertung", f"{overall_avg:.1f} / 5" if all_verified else "–")
+
+st.write("")
 
 # -----------------------------------------------------------------------------
-# UI: Haupt-Navigation über 4 aufgeräumte Tabs
+# UI: Navigation
 # -----------------------------------------------------------------------------
 tab_map, tab_report, tab_queue, tab_about = st.tabs([
-    "🗺️ Campus-Karte & Orte",
-    "➕ Ort melden",
-    f"⏳ Mithelfen & Bestätigen ({len(all_unverified)})",
-    "ℹ️ Über das Projekt & Admin"
+    "Campus-Karte",
+    "Ort melden",
+    f"Offene Meldungen ({len(all_unverified)})",
+    "Projekt & Verwaltung"
 ])
 
 # =============================================================================
 # TAB 1: INTERAKTIVE KARTE & VERIFIZIERTE ORTE
 # =============================================================================
 with tab_map:
-    search_col, gps_col, toggle_col = st.columns([2.6, 1.3, 1.1])
+    search_col, gps_col, toggle_col = st.columns([2.8, 1.2, 1.0])
     with search_col:
         search_query = st.text_input(
             "Suche",
-            placeholder="🔍 Nach Gebäude, Hörsaal, Rampe oder Stichwort suchen (z. B. Audimax, UB, Aufzug)...",
+            placeholder="Gebäude, Raum oder Stichwort suchen...",
             label_visibility="collapsed"
         )
     with gps_col:
         if st.session_state.gps_fetching:
-            st.info("📡 Standort wird ermittelt...")
+            st.caption("Standort wird ermittelt...")
         elif st.session_state.user_gps is None:
-            if st.button("📍 In meiner Nähe", type="primary", use_container_width=True):
+            if st.button("Mein Standort", type="primary", use_container_width=True):
                 st.session_state.gps_fetching = True
                 st.rerun()
         else:
-            if st.button("📍 Standort aktiv (Zurücksetzen)", use_container_width=True):
+            if st.button("Standort zurücksetzen", use_container_width=True):
                 st.session_state.user_gps = None
                 st.session_state.map_center = [BS_CENTER_LAT, BS_CENTER_LON]
                 st.session_state.map_zoom = DEFAULT_ZOOM
                 st.rerun()
     with toggle_col:
-        show_unverified_on_map = st.toggle("Unbestätigte grau", value=False)
+        show_unverified_on_map = st.toggle("Unbestätigte zeigen", value=False)
 
-    with st.expander("🎛️ Filter nach Kategorie & Status anpassen", expanded=False):
+    with st.expander("Filter", expanded=False):
         f_col1, f_col2, f_col3 = st.columns([2, 2, 1])
         with f_col1:
             selected_kategorien = st.multiselect(
-                "Kategorien:",
+                "Kategorien",
                 options=KATEGORIEN,
                 default=KATEGORIEN
             )
         with f_col2:
             selected_status = st.multiselect(
-                "Status:",
+                "Status",
                 options=STATUS_OPTIONEN,
                 default=STATUS_OPTIONEN
             )
         with f_col3:
             st.write("")
-            show_tu_pins = st.checkbox("🏛️ TU-Gebäude", value=True)
+            show_tu_pins = st.checkbox("TU-Gebäude anzeigen", value=True)
 
     query_lower = search_query.strip().lower()
     matching_points = [
@@ -493,7 +594,6 @@ with tab_map:
     unverified_points = [p for p in matching_points if p.get("bestaetigungen", 1) < min_confirmations]
     points_for_map = verified_points + (unverified_points if show_unverified_on_map else [])
 
-    # Karte rendern (bei aktivem GPS auf Nutzerposition zentrieren)
     current_center = list(st.session_state.user_gps) if st.session_state.user_gps else st.session_state.map_center
     current_zoom = 17 if st.session_state.user_gps else st.session_state.map_zoom
 
@@ -506,22 +606,23 @@ with tab_map:
     if st.session_state.user_gps:
         folium.CircleMarker(
             location=list(st.session_state.user_gps),
-            radius=10,
-            color="#0055FF",
+            radius=9,
+            color="#FFFFFF",
+            weight=2,
             fill=True,
-            fill_color="#3388FF",
-            fill_opacity=0.9,
-            popup="<b>📍 Dein aktueller Standort</b>",
-            tooltip="📍 Dein aktueller Standort"
+            fill_color="#2563EB",
+            fill_opacity=0.95,
+            popup="<b>Dein aktueller Standort</b>",
+            tooltip="Dein aktueller Standort"
         ).add_to(m)
 
     if show_tu_pins:
         tu_group = folium.FeatureGroup(name="TU Braunschweig Gebäude")
         for b in TU_CAMPUS_PINS:
-            desc_line = f"<br><span style='color:#334155;'>{b['beschreibung']}</span>" if b.get("beschreibung") else ""
+            desc_line = f"<div style='margin-top:4px; color:#334155;'>{b['beschreibung']}</div>" if b.get("beschreibung") else ""
             tu_popup_html = f"""
             <div style="font-family: sans-serif; min-width: 210px;">
-                <h4 style="margin: 0 0 4px 0;">🏛️ {b['name']}</h4>
+                <h4 style="margin: 0 0 2px 0;">{b['name']}</h4>
                 <small style="color: #64748B;">{b['adresse']}</small>
                 {desc_line}
             </div>
@@ -529,7 +630,7 @@ with tab_map:
             folium.Marker(
                 location=[b["lat"], b["lon"]],
                 popup=folium.Popup(tu_popup_html, max_width=280),
-                tooltip=f"🏛️ {b['name']}",
+                tooltip=b["name"],
                 icon=folium.Icon(color="darkred", icon="university", prefix="fa")
             ).add_to(tu_group)
         tu_group.add_to(m)
@@ -543,19 +644,19 @@ with tab_map:
         stars_str = format_stars(avg_rating)
         tags_html = ", ".join(punkt.get("tags", [])) or "Keine Tags"
         badge = (
-            "<span style='color:green; font-weight:bold;'>✔ Verifiziert</span>"
+            "<span style='color:#15803D; font-weight:600;'>Verifiziert</span>"
             if is_verified
-            else f"<span style='color:gray;'>⏳ Unbestätigt ({punkt['bestaetigungen']}/{min_confirmations})</span>"
+            else f"<span style='color:#64748B;'>Unbestätigt ({punkt['bestaetigungen']}/{min_confirmations})</span>"
         )
         if punkt.get("offiziell"):
-            badge += " | <span style='color:#BE1E3C; font-weight:bold;'>🛡️ Offiziell</span>"
+            badge += " · <span style='color:#BE1E3C; font-weight:600;'>Offiziell</span>"
 
         valid_html = (
-            f"<p style='margin: 2px 0; color: #0F766E;'><b>🕒 Gültig bis:</b> {punkt['gueltig_bis_str']}</p>"
+            f"<p style='margin: 2px 0; color: #0F766E;'><b>Gültig bis:</b> {punkt['gueltig_bis_str']}</p>"
             if punkt.get("gueltig_bis_str") else ""
         )
         dist_html = (
-            f"<p style='margin: 2px 0;'><b>📍 Entfernung:</b> ca. {format_distance(punkt['distance_m'])}</p>"
+            f"<p style='margin: 2px 0;'><b>Entfernung:</b> ca. {format_distance(punkt['distance_m'])}</p>"
             if punkt.get("distance_m") is not None else ""
         )
 
@@ -570,8 +671,8 @@ with tab_map:
             <p style="margin: 2px 0;"><b>Status:</b> {punkt['Status']}</p>
             <p style="margin: 2px 0;"><b>Tags:</b> {tags_html}</p>
             <p style="margin: 6px 0 0 0;">{punkt['Beschreibung']}</p>
-            <hr style="margin: 6px 0;">
-            <small style="color: gray;">Bestätigungen: {punkt['bestaetigungen']} | Erfasst: {punkt['Erstellt am']}</small>
+            <hr style="margin: 6px 0; border-color: #E2E8F0;">
+            <small style="color: #64748B;">Bestätigungen: {punkt['bestaetigungen']} · Erfasst: {punkt['Erstellt am']}</small>
         </div>
         """
 
@@ -587,15 +688,23 @@ with tab_map:
     # Direktes HTML-Rendering, damit die farbigen folium.Icon-Tropfen zuverlässig angezeigt werden
     components.html(m._repr_html_(), height=480)
 
-    st.caption(
-        "**Legende:** 🟢 Barrierefrei / Behoben · 🌲 Temporärer Arbeitsraum · 🔴 Aufzug defekt · "
-        "🔵 Auditive/Visuelle Hilfe · 🟣 Ruheort · 🟠 Hindernis · 🏛️ TU-Gebäude"
-    )
+    # Dezente Farb-Legende
+    st.markdown("""
+    <div class="legend-bar">
+        <span class="legend-item"><span class="legend-dot" style="background:#991B1B;"></span>TU-Gebäude</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#16A34A;"></span>Barrierefrei / Behoben</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#14532D;"></span>Temporärer Raum</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#DC2626;"></span>Aufzug defekt</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#2563EB;"></span>Auditive / Visuelle Hilfe</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#9333EA;"></span>Ruheort</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#EA580C;"></span>Hindernis</span>
+    </div>
+    """, unsafe_allow_html=True)
 
     list_header = (
-        f"📍 Verifizierte Campus-Orte ({len(verified_points)}) – sortiert nach Entfernung"
+        f"Verifizierte Orte ({len(verified_points)}) – nach Entfernung"
         if st.session_state.user_gps
-        else f"📍 Verifizierte Campus-Orte ({len(verified_points)})"
+        else f"Verifizierte Orte ({len(verified_points)})"
     )
     st.subheader(list_header)
 
@@ -604,43 +713,37 @@ with tab_map:
             with st.container(border=True):
                 top_l, top_r = st.columns([3.5, 1.5])
                 with top_l:
-                    title_suffix = " · 🛡️ **Offiziell**" if p.get("offiziell") else ""
-                    dist_badge = f" · 📍 **{format_distance(p['distance_m'])}**" if p.get("distance_m") is not None else ""
+                    title_suffix = " · Offiziell" if p.get("offiziell") else ""
+                    dist_badge = f" · ca. {format_distance(p['distance_m'])}" if p.get("distance_m") is not None else ""
                     st.markdown(f"#### {p['Titel']}{title_suffix}{dist_badge}")
-                    kat_label = KATEGORIE_ICONS_TEXT.get(p["Kategorie"], p["Kategorie"])
                     st.caption(
-                        f"{kat_label} · **Status:** {p['Status']} · "
-                        f"**Bewertung:** {format_stars(get_avg_rating(p))} ({p['bestaetigungen']} Bestätigungen)"
+                        f"{p['Kategorie']} · Status: {p['Status']} · "
+                        f"{format_stars(get_avg_rating(p))} · {p['bestaetigungen']} Bestätigungen"
                     )
                 with top_r:
                     if p.get("gueltig_bis_str"):
-                        st.info(f"🕒 Frei bis {p['gueltig_bis_str']}")
+                        st.caption(f"Gültig bis {p['gueltig_bis_str']}")
                     else:
-                        st.caption(f"🕒 Erfasst: {p['Erstellt am']}")
+                        st.caption(f"Erfasst: {p['Erstellt am']}")
                     if p.get("tags"):
-                        st.caption("🏷️ " + ", ".join(p["tags"]))
+                        st.caption(", ".join(p["tags"]))
 
                 st.write(p["Beschreibung"])
     else:
-        st.info(
-            "Keine passenden verifizierten Punkte gefunden. "
-            "Passe deine Suche/Filter an oder hilf im Tab **„⏳ Mithelfen & Bestätigen“**, offene Meldungen freizuschalten!"
-        )
+        st.caption("Keine passenden verifizierten Punkte gefunden. Passe deine Filter an oder bestätige Einträge im Tab „Offene Meldungen“.")
 
 # =============================================================================
 # TAB 2: NEUES HINDERNIS ODER ZUGANG MELDEN
 # =============================================================================
 with tab_report:
-    st.subheader("📍 Neuen Zugang, Ruheort oder Barriere melden")
-    st.markdown(
-        "Wähle rechts ein **TU-Gebäude** aus, nutze deinen aktuellen Standort oder klicke direkt auf die exakte Stelle auf der Karte."
-    )
+    st.subheader("Neuen Ort melden")
+    st.caption("Wähle rechts ein TU-Gebäude, deinen GPS-Standort oder klicke direkt auf die Karte.")
 
     form_col, picker_col = st.columns([1.2, 1])
 
     with picker_col:
         preset_options = ["Per Klick auf Karte wählen"] + [b["name"] for b in TU_CAMPUS_PINS]
-        selected_preset = st.selectbox("🏛️ Gebäude-Schnellauswahl:", options=preset_options)
+        selected_preset = st.selectbox("Gebäude-Schnellauswahl", options=preset_options)
 
         if selected_preset != st.session_state.last_preset:
             st.session_state.last_preset = selected_preset
@@ -652,15 +755,15 @@ with tab_report:
                 st.session_state.map_center = [chosen_building["lat"], chosen_building["lon"]]
 
         if st.session_state.user_gps:
-            if st.button("📍 Meinen aktuellen GPS-Standort übernehmen", use_container_width=True):
+            if st.button("Aktuellen GPS-Standort übernehmen", use_container_width=True):
                 u_lat, u_lon = st.session_state.user_gps
                 st.session_state.selected_lat = u_lat
                 st.session_state.selected_lon = u_lon
-                st.session_state.selected_location_label = f"Mein GPS-Standort ({u_lat:.5f}, {u_lon:.5f})"
+                st.session_state.selected_location_label = f"GPS-Standort ({u_lat:.5f}, {u_lon:.5f})"
                 st.session_state.map_center = [u_lat, u_lon]
                 st.rerun()
 
-        st.info(f"📌 **Ausgewählter Standort:** {st.session_state.selected_location_label}")
+        st.caption(f"Ausgewählt: **{st.session_state.selected_location_label}**")
 
         picker_map = folium.Map(
             location=[st.session_state.selected_lat, st.session_state.selected_lon],
@@ -670,13 +773,13 @@ with tab_report:
         for b in TU_CAMPUS_PINS:
             folium.Marker(
                 location=[b["lat"], b["lon"]],
-                tooltip=f"🏛️ {b['name']}",
+                tooltip=b["name"],
                 icon=folium.Icon(color="darkred", icon="university", prefix="fa")
             ).add_to(picker_map)
 
         folium.Marker(
             location=[st.session_state.selected_lat, st.session_state.selected_lon],
-            tooltip="Gewählter Standort für deine Meldung",
+            tooltip="Gewählter Standort",
             icon=folium.Icon(color="blue", icon="map-pin", prefix="fa")
         ).add_to(picker_map)
 
@@ -705,40 +808,25 @@ with tab_report:
         with st.form("add_point_form", clear_on_submit=True):
             titel = st.text_input(
                 "Titel / genauer Ort *",
-                placeholder='z. B. "Hörsaal SN 19.1 – Frei bis 16 Uhr" oder "Audimax – Rampe"'
+                placeholder="z. B. Audimax – Rampe am Südeingang"
             )
-            kategorie = st.selectbox(
-                "Kategorie *",
-                options=KATEGORIEN,
-                format_func=lambda k: KATEGORIE_ICONS_TEXT.get(k, k)
-            )
+            kategorie = st.selectbox("Kategorie *", options=KATEGORIEN)
             status = st.selectbox("Aktueller Status *", options=STATUS_OPTIONEN)
 
-            is_time_limited = st.checkbox(
-                "🕒 Zeitlich begrenzt (z. B. Raum nur heute bis zu einer bestimmten Uhrzeit frei)",
-                value=False
-            )
+            is_time_limited = st.checkbox("Zeitlich begrenzt (z. B. Raum nur heute frei)", value=False)
             now_de = datetime.now(LOCAL_TZ)
             default_end = now_de + timedelta(hours=2)
             t_col1, t_col2 = st.columns(2)
             with t_col1:
-                valid_date = st.date_input("Gültig bis (Datum):", value=default_end.date())
+                valid_date = st.date_input("Gültig bis (Datum)", value=default_end.date())
             with t_col2:
-                valid_time = st.time_input("Gültig bis (Uhrzeit):", value=default_end.time().replace(second=0, microsecond=0))
+                valid_time = st.time_input("Gültig bis (Uhrzeit)", value=default_end.time().replace(second=0, microsecond=0))
 
-            bewertung = st.slider(
-                "Qualitäts-Bewertung (1 = unzugänglich / schlecht, 5 = vorbildlich)",
-                min_value=1,
-                max_value=5,
-                value=4
-            )
-            ausgewaehlte_tags = st.multiselect(
-                "Eigenschaften / Tags (optional):",
-                options=BEWERTUNGS_TAGS
-            )
+            bewertung = st.slider("Qualitäts-Bewertung (1–5)", min_value=1, max_value=5, value=4)
+            ausgewaehlte_tags = st.multiselect("Eigenschaften / Tags (optional)", options=BEWERTUNGS_TAGS)
             beschreibung = st.text_area(
                 "Detailbeschreibung *",
-                placeholder="Beschreibe die Situation vor Ort (z. B. Etage, Raumnummer, Eingang, Türbreite)...",
+                placeholder="Etage, Raumnummer, Eingang, Türbreite...",
                 height=105
             )
 
@@ -747,18 +835,15 @@ with tab_report:
 
             if st.session_state.is_admin:
                 offizieller_partner = st.checkbox(
-                    "🛡️ Als offizieller Partner melden (sofort auf der Karte sichtbar)",
+                    "Als offizieller Partner melden (sofort sichtbar)",
                     value=True
                 )
             else:
                 offizieller_partner = False
 
-            enable_clustering = st.checkbox(
-                "🔗 Nahegelegene Meldungen (< 10m) automatisch zusammenfassen",
-                value=True
-            )
+            enable_clustering = st.checkbox("Nahegelegene Meldungen (< 10 m) zusammenfassen", value=True)
 
-            submitted = st.form_submit_button("✅ Meldung absenden", type="primary", use_container_width=True)
+            submitted = st.form_submit_button("Meldung absenden", type="primary", use_container_width=True)
 
             if submitted:
                 now = time.time()
@@ -798,7 +883,7 @@ with tab_report:
                         existing_voters = existing_match.get("voter_ids", [])
                         if not st.session_state.is_admin and device_id in existing_voters:
                             st.warning(
-                                f"Du hast den bestehenden Punkt **„{existing_match['Titel']}“** an dieser Stelle bereits gemeldet oder bestätigt."
+                                f"Du hast den bestehenden Punkt „{existing_match['Titel']}“ an dieser Stelle bereits gemeldet oder bestätigt."
                             )
                         else:
                             new_ratings = existing_match["bewertungen"] + [bewertung]
@@ -819,12 +904,12 @@ with tab_report:
                             }):
                                 st.session_state.last_submit_ts = now
                                 st.session_state.feedback_banner = (
-                                    f"✅ Deine Ergänzung wurde mit „{existing_match['Titel']}“ "
-                                    f"zusammengeführt ({new_total}/{DEFAULT_REQUIRED_CONFIRMATIONS} Bestätigungen)."
+                                    f"Ergänzung mit „{existing_match['Titel']}“ zusammengeführt "
+                                    f"({new_total}/{DEFAULT_REQUIRED_CONFIRMATIONS} Bestätigungen)."
                                 )
                                 st.rerun()
                             else:
-                                st.error("Fehler beim Aktualisieren in der Cloud-Datenbank.")
+                                st.error("Fehler beim Aktualisieren in der Datenbank.")
                     else:
                         neuer_punkt = {
                             "Titel": titel.strip(),
@@ -844,26 +929,24 @@ with tab_report:
                             st.session_state.last_submit_ts = now
                             if offizieller_partner:
                                 st.session_state.feedback_banner = (
-                                    f"🛡️ Offizieller Eintrag „{titel.strip()}“ wurde gespeichert und ist sofort auf der Karte sichtbar!"
+                                    f"Offizieller Eintrag „{titel.strip()}“ gespeichert und sofort sichtbar."
                                 )
                             else:
                                 fehlend = DEFAULT_REQUIRED_CONFIRMATIONS - 1
                                 st.session_state.feedback_banner = (
-                                    f"✅ Meldung „{titel.strip()}“ gespeichert! Sie steht jetzt im Tab „⏳ Mithelfen & Bestätigen“ "
-                                    f"und wird nach {fehlend} weiteren Bestätigungen auf der Karte freigeschaltet."
+                                    f"Meldung „{titel.strip()}“ gespeichert. Nach {fehlend} weiteren Bestätigungen erscheint sie auf der Karte."
                                 )
                             st.rerun()
                         else:
-                            st.error("Fehler beim Speichern in der Cloud-Datenbank.")
+                            st.error("Fehler beim Speichern in der Datenbank.")
 
 # =============================================================================
-# TAB 3: WARTESCHLANGE – MITHELFEN & BESTÄTIGEN
+# TAB 3: WARTESCHLANGE – OFFENE MELDUNGEN
 # =============================================================================
 with tab_queue:
-    st.subheader("⏳ Neue Meldungen prüfen & bestätigen")
-    st.markdown(
-        f"Um Fake-Einträge zu vermeiden, erscheinen neue Meldungen erst ab **{min_confirmations} Bestätigungen** "
-        "auf der öffentlichen Campus-Karte. Warst du vor Ort? Bestätige den Punkt mit einem Klick!"
+    st.subheader("Offene Meldungen prüfen")
+    st.caption(
+        f"Neue Meldungen erscheinen ab {min_confirmations} Bestätigungen auf der Karte."
     )
 
     if all_unverified:
@@ -872,29 +955,28 @@ with tab_queue:
             with st.container(border=True):
                 c1, c2, c3 = st.columns([3.2, 1.4, 1.4])
                 with c1:
-                    kat_label = KATEGORIE_ICONS_TEXT.get(p["Kategorie"], p["Kategorie"])
                     st.markdown(f"#### {p['Titel']}")
                     st.caption(
-                        f"{kat_label} · Fortschritt: **{p['bestaetigungen']} / {min_confirmations} Bestätigungen** · "
-                        f"Bewertung: {format_stars(get_avg_rating(p))} · Erfasst: {p['Erstellt am']}"
+                        f"{p['Kategorie']} · {p['bestaetigungen']} / {min_confirmations} Bestätigungen · "
+                        f"{format_stars(get_avg_rating(p))} · {p['Erstellt am']}"
                     )
                     if p.get("gueltig_bis_str"):
-                        st.caption(f"🕒 Zeitlich begrenzt bis: **{p['gueltig_bis_str']}**")
+                        st.caption(f"Gültig bis: {p['gueltig_bis_str']}")
                     st.write(p["Beschreibung"])
                     if p.get("tags"):
-                        st.caption("🏷️ " + ", ".join(p["tags"]))
+                        st.caption(", ".join(p["tags"]))
                 with c2:
                     if already_voted:
                         st.write("")
-                        st.info("✔ Von deinem Gerät bestätigt")
+                        st.caption("Von diesem Gerät bestätigt.")
                     else:
                         sterne_confirm = st.selectbox(
-                            "Deine Bewertung:",
+                            "Bewertung",
                             options=[5, 4, 3, 2, 1],
                             format_func=lambda x: f"{x} ★",
                             key=f"stars_{p['id']}"
                         )
-                        if st.button("👍 Vor Ort bestätigen", key=f"confirm_{p['id']}", type="primary", use_container_width=True):
+                        if st.button("Bestätigen", key=f"confirm_{p['id']}", type="primary", use_container_width=True):
                             updated_voters = list(dict.fromkeys(p.get("voter_ids", []) + [device_id]))
                             update_point(p["id"], {
                                 "bestaetigungen": p["bestaetigungen"] + 1,
@@ -906,7 +988,7 @@ with tab_queue:
                     st.write("")
                     st.write("")
                     if not already_voted:
-                        if st.button("🚫 Falschmeldung", key=f"spam_{p['id']}", use_container_width=True):
+                        if st.button("Falschmeldung", key=f"spam_{p['id']}", use_container_width=True):
                             updated_voters = list(dict.fromkeys(p.get("voter_ids", []) + [device_id]))
                             if p["bestaetigungen"] - 1 <= 0:
                                 delete_point(p["id"])
@@ -917,27 +999,27 @@ with tab_queue:
                                 })
                             st.rerun()
     else:
-        st.success("🎉 Aktuell sind alle Meldungen geprüft – keine offenen Punkte in der Warteschlange!")
+        st.caption("Aktuell sind alle Meldungen geprüft – keine offenen Punkte vorhanden.")
 
 # =============================================================================
-# TAB 4: ÜBER DAS PROJEKT & ADMIN-BEREICH
+# TAB 4: PROJEKT & VERWALTUNG
 # =============================================================================
 with tab_about:
-    st.subheader("ℹ️ Über Inclusive BS")
+    st.subheader("Über Inclusive BS")
     st.markdown(
         """
         **Inclusive BS** ist eine studentische Initiative für mehr Transparenz zur Barrierefreiheit rund um den Campus der **TU Braunschweig**.
-        Ziel ist es, sowohl dauerhafte Zugänge (Rampen, Aufzüge, ruhige Lernorte) als auch akute Hindernisse (defekte Aufzüge, Baustellen) in Echtzeit sichtbar zu machen.
+        Ziel ist es, sowohl dauerhafte Zugänge (Rampen, Aufzüge, ruhige Lernorte) als auch akute Hindernisse (defekte Aufzüge, Baustellen) sichtbar zu machen.
 
-        ### 🔒 Wie funktioniert die Qualitätssicherung & der Datenschutz?
-- **Kein Account & keine persönlichen Daten nötig:** Du musst weder Namen noch E-Mail-Adresse angeben. Dein Browser speichert lediglich eine zufällige, anonyme Kennung (`localStorage`), damit jeder Punkt pro Gerät nur einmal bestätigt werden kann.
-- **3-Augen-Prinzip:** Neue Meldungen starten in der Warteschlange und werden automatisch auf der Hauptkarte sichtbar, sobald **3 verschiedene Geräte** sie vor Ort bestätigt haben.
-- **Offizielle Campus-Partner:** Verifizierte Stellen (z. B. AStA, Schwerbehindertenvertretung oder Projekt-Moderation) können gesicherte Hinweise direkt freischalten.
+        **Qualitätssicherung & Datenschutz**
+        - **Kein Account nötig:** Dein Browser speichert lediglich eine zufällige, anonyme Kennung (`localStorage`), damit jeder Punkt pro Gerät nur einmal bestätigt werden kann.
+        - **Gemeinschaftsprüfung:** Neue Meldungen starten in der Warteschlange und werden sichtbar, sobald **3 verschiedene Geräte** sie bestätigt haben.
+        - **Offizielle Stellen:** Moderierte Einträge können gesicherte Hinweise direkt freischalten.
         """
     )
 
     st.divider()
-    st.subheader("🔐 Admin- & Moderationsbereich")
+    st.subheader("Verwaltung")
 
     if not st.session_state.is_admin:
         with st.form("admin_login_form"):
@@ -946,7 +1028,7 @@ with tab_about:
                 pw_input = st.text_input(
                     "Admin-Passwort",
                     type="password",
-                    placeholder="Passwort für TU-Moderation eingeben...",
+                    placeholder="Passwort eingeben...",
                     label_visibility="collapsed"
                 )
             with btn_col:
@@ -959,12 +1041,10 @@ with tab_about:
                 else:
                     st.error("Falsches Passwort oder kein Admin-Passwort konfiguriert.")
     else:
-        st.success("🛡️ Admin-Modus ist aktiv – du kannst jetzt offizielle Punkte erstellen sowie Einträge bearbeiten oder löschen.")
-
         adm_c1, adm_c2 = st.columns([2, 1])
         with adm_c1:
             new_min_conf = st.slider(
-                "Benötigte Bestätigungen für Hauptkarte (Standard: 3):",
+                "Benötigte Bestätigungen für Hauptkarte",
                 min_value=3,
                 max_value=30,
                 value=st.session_state.min_confirmations
@@ -974,18 +1054,18 @@ with tab_about:
                 st.rerun()
         with adm_c2:
             st.write("")
-            if st.button("🚪 Admin-Modus beenden", use_container_width=True):
+            if st.button("Abmelden", use_container_width=True):
                 st.session_state.is_admin = False
                 st.rerun()
 
         if all_points_raw:
-            st.markdown("#### 🛠️ Gespeicherte Einträge verwalten")
+            st.markdown("#### Einträge verwalten")
             admin_options = {
                 f"#{p['id']} · {p['Titel']} ({p['Status']} | {p['bestaetigungen']} Bestätigungen"
-                + (" | ⌛ Abgelaufen)" if p.get("is_expired") else ")"): p
+                + (" | Abgelaufen)" if p.get("is_expired") else ")"): p
                 for p in all_points_raw
             }
-            selected_label = st.selectbox("Eintrag auswählen:", options=list(admin_options.keys()))
+            selected_label = st.selectbox("Eintrag auswählen", options=list(admin_options.keys()))
             target_point = admin_options[selected_label]
 
             valid_info = f" · Gültig bis: {target_point['gueltig_bis_str']}" if target_point.get("gueltig_bis_str") else ""
@@ -997,19 +1077,19 @@ with tab_about:
             col_a1, col_a2, col_a3 = st.columns([2, 1.5, 1.5])
             with col_a1:
                 new_status = st.selectbox(
-                    "Status ändern:",
+                    "Status ändern",
                     options=STATUS_OPTIONEN,
                     index=STATUS_OPTIONEN.index(target_point["Status"]) if target_point["Status"] in STATUS_OPTIONEN else 0
                 )
             with col_a2:
                 st.write("")
                 st.write("")
-                if st.button("💾 Status speichern", use_container_width=True):
+                if st.button("Status speichern", use_container_width=True):
                     update_point(target_point["id"], {"status": new_status})
                     st.rerun()
             with col_a3:
                 st.write("")
                 st.write("")
-                if st.button("🗑️ Punkt endgültig löschen", type="primary", use_container_width=True):
+                if st.button("Eintrag löschen", type="primary", use_container_width=True):
                     delete_point(target_point["id"])
                     st.rerun()
