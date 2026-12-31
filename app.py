@@ -1,5 +1,6 @@
 import math
 import time
+import urllib.parse
 import uuid
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -77,7 +78,7 @@ BEWERTUNGS_TAGS = [
     "WLAN verfügbar"
 ]
 
-# Farben (Hex) & Emojis für CDN-unabhängige DivIcon-Kartenmarker
+# Farben (Hex) & Emojis für CDN-unabhängige Inline-SVG-Kartenmarker
 KATEGORIE_STYLES = {
     "Rollstuhlgerecht / Rampe": {"color": "#16A34A", "emoji": "♿"},
     "Aufzug defekt / außer Betrieb": {"color": "#DC2626", "emoji": "🚨"},
@@ -374,26 +375,17 @@ def get_marker_color(kategorie: str, status: str, is_verified: bool) -> str:
     return KATEGORIE_STYLES.get(kategorie, {}).get("color", "#2563EB")
 
 
-def make_pin_icon(bg_color: str, emoji: str) -> folium.DivIcon:
-    """Erstellt einen CDN-unabhängigen runden Kartenmarker mit Emoji."""
-    return folium.DivIcon(
-        html=f"""
-        <div style="
-            background-color: {bg_color};
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            border: 2px solid #FFFFFF;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.35);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 15px;
-            line-height: 1;
-        ">{emoji}</div>
-        """,
-        icon_size=(30, 30),
-        icon_anchor=(15, 15)
+def make_pin_icon(bg_color: str, emoji: str) -> folium.CustomIcon:
+    """Erstellt einen CDN-unabhängigen runden Kartenmarker als Inline-SVG."""
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 34 34">
+        <circle cx="17" cy="17" r="15" fill="{bg_color}" stroke="#FFFFFF" stroke-width="2.5"/>
+        <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="16">{emoji}</text>
+    </svg>'''
+    icon_url = "data:image/svg+xml;charset=utf-8," + urllib.parse.quote(svg)
+    return folium.CustomIcon(
+        icon_image=icon_url,
+        icon_size=(34, 34),
+        icon_anchor=(17, 17)
     )
 
 
