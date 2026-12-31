@@ -469,7 +469,7 @@ overall_avg = (
 # -----------------------------------------------------------------------------
 header_left, header_right = st.columns([4, 1])
 with header_left:
-    st.title("♿ Inclusive BS")
+    st.title("♿ Inclusive BS- v3")
     st.caption("Barrierefreiheits-Guide & Campus-Meldeplattform für die TU Braunschweig")
 with header_right:
     if st.session_state.is_admin:
