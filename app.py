@@ -77,13 +77,14 @@ BEWERTUNGS_TAGS = [
     "WLAN verfügbar"
 ]
 
+# Farben (Hex) & Emojis für CDN-unabhängige DivIcon-Kartenmarker
 KATEGORIE_STYLES = {
-    "Rollstuhlgerecht / Rampe": {"color": "green", "icon": "wheelchair"},
-    "Aufzug defekt / außer Betrieb": {"color": "red", "icon": "exclamation-triangle"},
-    "Auditive / Visuelle Hilfe": {"color": "blue", "icon": "volume-up"},
-    "Ruheort": {"color": "purple", "icon": "leaf"},
-    "Temporärer Ruhe-/Arbeitsraum": {"color": "darkgreen", "icon": "clock-o"},
-    "Sonstiges Hindernis": {"color": "orange", "icon": "info-sign"}
+    "Rollstuhlgerecht / Rampe": {"color": "#16A34A", "emoji": "♿"},
+    "Aufzug defekt / außer Betrieb": {"color": "#DC2626", "emoji": "🚨"},
+    "Auditive / Visuelle Hilfe": {"color": "#2563EB", "emoji": "🔊"},
+    "Ruheort": {"color": "#9333EA", "emoji": "🌿"},
+    "Temporärer Ruhe-/Arbeitsraum": {"color": "#0F766E", "emoji": "🕒"},
+    "Sonstiges Hindernis": {"color": "#EA580C", "emoji": "⚠️"}
 }
 
 TU_CAMPUS_PINS = [
@@ -365,12 +366,35 @@ def format_stars(avg: float) -> str:
 
 def get_marker_color(kategorie: str, status: str, is_verified: bool) -> str:
     if not is_verified:
-        return "lightgray"
+        return "#94A3B8"  # Grau für unbestätigt
     if status == "Behoben / Barrierefrei" and kategorie != "Temporärer Ruhe-/Arbeitsraum":
-        return "green"
+        return "#16A34A"  # Grün
     if status == "In Prüfung":
-        return "cadetblue"
-    return KATEGORIE_STYLES.get(kategorie, {}).get("color", "blue")
+        return "#0891B2"  # Hellblau / Cyan
+    return KATEGORIE_STYLES.get(kategorie, {}).get("color", "#2563EB")
+
+
+def make_pin_icon(bg_color: str, emoji: str) -> folium.DivIcon:
+    """Erstellt einen CDN-unabhängigen runden Kartenmarker mit Emoji."""
+    return folium.DivIcon(
+        html=f"""
+        <div style="
+            background-color: {bg_color};
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 2px solid #FFFFFF;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            line-height: 1;
+        ">{emoji}</div>
+        """,
+        icon_size=(30, 30),
+        icon_anchor=(15, 15)
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -605,14 +629,14 @@ with tab_map:
                 location=[b["lat"], b["lon"]],
                 popup=folium.Popup(tu_popup_html, max_width=290),
                 tooltip=f"🏛️ {b['name']}",
-                icon=folium.Icon(color="darkred", icon="university", prefix="fa")
+                icon=make_pin_icon("#991B1B", "🏛️")
             ).add_to(tu_group)
         tu_group.add_to(m)
 
     for punkt in points_for_map:
         is_verified = punkt.get("bestaetigungen", 1) >= min_confirmations
         marker_color = get_marker_color(punkt["Kategorie"], punkt["Status"], is_verified)
-        icon_name = KATEGORIE_STYLES.get(punkt["Kategorie"], {}).get("icon", "info-sign")
+        emoji_char = KATEGORIE_STYLES.get(punkt["Kategorie"], {}).get("emoji", "ℹ️")
 
         avg_rating = get_avg_rating(punkt)
         stars_str = format_stars(avg_rating)
@@ -666,7 +690,7 @@ with tab_map:
             location=[punkt["Breitengrad"], punkt["Längengrad"]],
             popup=folium.Popup(popup_html, max_width=320),
             tooltip=f"{punkt['Titel']} | {stars_str}",
-            icon=folium.Icon(color=marker_color, icon=icon_name, prefix="fa")
+            icon=make_pin_icon(marker_color, emoji_char)
         ).add_to(m)
 
     folium.LayerControl().add_to(m)
@@ -681,8 +705,8 @@ with tab_map:
     )
 
     st.caption(
-        "**Legende:** 🟢 Barrierefrei / Behoben · 🌲 Temporärer Arbeitsraum · 🔴 Aufzug defekt · "
-        "🔵 Auditive/Visuelle Hilfe · 🟣 Ruheort · 🟠 Hindernis · 🏛️ TU-Gebäude"
+        "**Legende:** 🟢♿ Barrierefrei / Behoben · 🕒 Temporärer Arbeitsraum · 🚨 Aufzug defekt · "
+        "🔊 Auditive/Visuelle Hilfe · 🌿 Ruheort · ⚠️ Hindernis · 🏛️ TU-Gebäude"
     )
 
     # Foto für TU-Gebäude-Pin hinterlegen / aktualisieren (ausschließlich im Admin-Modus)
@@ -802,13 +826,13 @@ with tab_report:
             folium.Marker(
                 location=[b["lat"], b["lon"]],
                 tooltip=f"🏛️ {b['name']}",
-                icon=folium.Icon(color="darkred", icon="university", prefix="fa")
+                icon=make_pin_icon("#991B1B", "🏛️")
             ).add_to(picker_map)
 
         folium.Marker(
             location=[st.session_state.selected_lat, st.session_state.selected_lon],
             tooltip="Gewählter Standort für deine Meldung",
-            icon=folium.Icon(color="blue", icon="map-pin", prefix="fa")
+            icon=make_pin_icon("#2563EB", "📍")
         ).add_to(picker_map)
 
         picker_data = st_folium(
